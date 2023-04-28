@@ -7,6 +7,9 @@
 #include <cmath>
 #include <fstream>
 #include <cstdlib>
+#include <opencv2/core.hpp>
+#include <opencv2/imgproc.hpp>
+#include <opencv2/highgui.hpp>
 
 #define PI 3.14159265358979323846
 #define C_LIGHT 29.9  //TODO speed of light cm/ns
@@ -87,4 +90,5 @@ std::array<double, SIZE_LIST_ANGLE> inverse_transform_sampling(std::function<dou
 std::vector<double> test_angle(const double &g, const int &num_sct);
 std::vector<double> test_mus(const double &mu_s, const int &num_sct);
 Results simulate(const double &g, const double &mu_s, Detector &detector);
+void drawPhoton(cv::Mat& img, const Vector& position, const cv::Scalar& color);
 #endif

@@ -1,5 +1,9 @@
 #include "montecarlo.hpp"
-
+void drawPhoton(cv::Mat& img, const Vector& position, const cv::Scalar& color) {
+    int x = static_cast<int>(position.x);
+    int y = static_cast<int>(position.y);
+    cv::circle(img, cv::Point(x, y), 2, color, -1);
+}
 int sign(const double &x)
     {
     if(x>0)
@@ -218,6 +222,9 @@ std::vector<double> test_mus(const double &mu_s, const int &num_sct)
     }
 Results simulate(const double &g, const double &mu_s, Detector &detector)
     {
+    cv::Mat img(500, 500, CV_8UC3, cv::Scalar(0, 0, 0)); // Create a 500x500 black image
+    cv::Scalar color(0, 255, 0); // Green color for the photon
+
     std::array<double, SIZE_LIST_ANGLE> deflectionAngleArray;
     // Create a random number generator
     std::mt19937 rng(12345);
@@ -241,6 +248,10 @@ Results simulate(const double &g, const double &mu_s, Detector &detector)
             Vector direction_new(photon.direction);
             double cos_angle = direction_previous*direction_new;
             ++res.cos_angle[int((cos_angle+1)*SIZE_LIST_ANGLE/2)];
+            drawPhoton(img, photon.position, color);
+            cv::imshow("Photon Movement", img);
+            cv::waitKey(30); // Add a small delay between frames (30 ms)
+
             if (detector.is_recorded(photon, position_previous))
                 {
                 std::cout<<double(tot)/PHOTON_INTEGRATION<<std::endl;
@@ -270,5 +281,6 @@ Results simulate(const double &g, const double &mu_s, Detector &detector)
     for(std::size_t i = 0; i<res.cos_angle.size(); ++i)
         std::cout<<res.cos_angle[i]<<std::endl;
     std::cout<<"tot:"<<tot<<std::endl;
+    cv::waitKey(0); // Wait for a key press before closing the window
     return res;
     }

@@ -13,11 +13,11 @@ int main(int argc, char **argv)
         std::cerr << "Error opening file" << std::endl;
         return 1;
         }
-    std::vector<int> tcspc;
+    Results res;
     std::cout<<"g = "<<atof(argv[1])<<" mu_s = "<< atof(argv[2])<<std::endl;
     Detector detector(Vector(1,0,0),0.1);
-    tcspc = simulate(atof(argv[1]), atof(argv[2]), detector);
-    for (std::size_t i = 0; i < tcspc.size(); ++i)  out_file << tcspc[i] << std::endl;
+    res = simulate(atof(argv[1]), atof(argv[2]), detector);
+    for (std::size_t i = 0; i < res.tcspc.size(); ++i)  out_file << res.tcspc[i] << std::endl;
     out_file.close();
     return 0;
     }
