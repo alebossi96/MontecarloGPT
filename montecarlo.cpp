@@ -1,7 +1,7 @@
 #include "montecarlo.hpp"
 void drawPhoton(cv::Mat& img, const Vector& position, const cv::Scalar& color) {
-    int x = static_cast<int>(position.x);
-    int y = static_cast<int>(position.y);
+    int x = static_cast<int>(position.x*1000+SIZE_IMG_X/2);
+    int y = static_cast<int>(position.y*1000+SIZE_IMG_Y/2);
     cv::circle(img, cv::Point(x, y), 2, color, -1);
 }
 int sign(const double &x)
@@ -10,70 +10,46 @@ int sign(const double &x)
         return 1;
     return -1;
     }
-Vector::Vector(const double &x,const double &y, const double &z)
+Vector::Vector(const double &x,const double &y)
     {
     this->x = x;
     this->y = y;
-    this->z = z;
     }
 Vector::Vector(const Vector &v)
     {
     this->x = v.x;
     this->y = v.y;
-    this->z = v.z;
     }
 Vector Vector::operator *(const double &a)
     {
-    Vector v(a*this->x, a*this->y, a*this->z);
+    Vector v(a*this->x, a*this->y);
     return v;
     }
 double Vector::operator *(const Vector &a)
     {
-    return a.x*this->x + a.y*this->y + a.z*this->z;
+    return a.x*this->x + a.y*this->y;
     }
 Vector Vector::operator +(const Vector &a)
     {
-    Vector v(a.x+this->x, a.y+this->y, a.z+this->z);
+    Vector v(a.x+this->x, a.y+this->y);
     return v;
     }
 Vector& Vector::operator +=(const Vector &a)
     {
     this->x += a.x;
     this->y += a.y;
-    this->z += a.z;
     return *this;
-    }
-VectorSphericalCoordinate::VectorSphericalCoordinate(const Vector &v)
-    {
-    this->r = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
-    this->theta = std::acos(v.z / r);
-    this->phi = std::atan2(v.y, v.x);
-    //double z = r * std::cos(theta);
-    }
-VectorSphericalCoordinate::VectorSphericalCoordinate(const double &r_, const double &theta_, const double &phi_):
-    r{r_},
-    theta{theta_},
-    phi{phi_}{}
-Vector VectorSphericalCoordinate::to_cartesian_coordinates()
-    {
-    double x = r * std::sin(theta) * std::cos(phi);
-    double y = r * std::sin(theta) * std::sin(phi);
-    double z = r * std::cos(theta);
-    //std::cout<<" th  = "<<theta<<" z = "<<z<<std::endl;
-    Vector v(x,y,z);
-    return v;
     }
 
 std::ostream& operator<<(std::ostream& os, const Vector& v)
     {
-    os <<v.x<<" "<<v.y<<" "<<v.z;
+    os <<v.x<<" "<<v.y;
     return os;
     }
 
 Photon::Photon(const Vector &position_,const Vector &direction_, const double &mu_s_):
     position(position_),
     direction(direction_),
-    direction_spherical(direction_),
     mu_s(mu_s_)
     {
     
@@ -93,14 +69,12 @@ Results::Results()
     }
 bool Detector::is_recorded(const Photon &photon, const Vector &previous_position)
     {
-    if (previous_position.z < 0 && photon.position.z>0){
-        double t =  -photon.position.z/photon.direction.z;
+    if (previous_position.y < 0 && photon.position.y>0){
+        double t =  -photon.position.y/photon.direction.y;
         double x_intersection = photon.direction.x*t+ photon.position.x;
-        double y_intersection = photon.direction.y*t+ photon.position.y;
         double x = x_intersection - this->position.x;
-        double y = y_intersection - this->position.y;
         //std::cout<<x_intersection << " "<<x_det<<" "<<y_intersection << " "<<y_det<<std::endl;
-        if (x*x+y*y< this->radius*this->radius)
+        if (x*x< this->radius*this->radius)
             return true;
         }
     return false;
@@ -137,92 +111,60 @@ std::array<double, SIZE_LIST_ANGLE> inverse_transform_sampling(std::function<dou
     }
 
 
-void Photon::computeOutputVersor(const double &deflectionAngle, const double &azimuthAngleDeflection)
-    {// compute the output versor given the input direction versor, the deflection angle, and the azimuth angle
-    // convert input direction versor to spherical coordinates
-    this->direction_spherical.phi+=azimuthAngleDeflection;
-    // modify the polar angle to reflect the deflection angle
-    this->direction_spherical.theta += deflectionAngle;
-    this->direction  = this->direction_spherical.to_cartesian_coordinates();
-    //std::cout<<" d_a = "<<deflectionAngle;
-    // convert modified spherical coordinates to output direction versor
-    }
-void find_v1(Vector &v1, const Vector &v0, double theta, double phi)
+void find_v1(Vector &v1, const Vector &v0, double cosTheta, double phi)
     {
-    if(fabs(v0.z)>0.99)
-        {
-        v1.x= sin(theta)*cos(phi);
-        v1.y = sin(theta)*sin(phi);
-        v1.z = sign(v0.z)*cos(theta);
-        return;
-        }
-    double c0 = sin(theta)/sqrt(1.-v0.z*v0.z);    //preso da mcx_core.cu riga 931
-    v1.x = c0*(v0.x*v0.z*cos(phi)-v0.y*sin(phi))+v0.x*cos(theta);
-    v1.y = c0*(v0.y*v0.z*cos(phi)+v0.x*sin(phi))+v0.y*cos(theta);
-    v1.z =  -c0*(1.-v0.z*v0.z)*cos(phi)+v0.z*cos(theta);
-    //std::cout<< v1*v0<<" "<<cos(theta)<<std::endl;
+    //double cosTheta = cos(theta);
+    double sinTheta = sqrt(1-cosTheta*cosTheta);
+
+    v1.x = v0.x * cosTheta - v0.y * sinTheta;
+    v1.y = v0.x * sinTheta + v0.y * cosTheta;
+    std::cout<<cosTheta<<"  "  <<sinTheta<<std::endl;
     }
-void Photon::generateRandomDirection(std::mt19937& rng, const std::array<double, SIZE_LIST_ANGLE> &deflectionAngleArray)
+void Photon::generateRandomDirection(std::mt19937& rng, double g)
     {// generate a random direction of scattering
     // Generate the scattering angle using the inverse CDF of the provided probability function
-    std::uniform_int_distribution<> uniform_int(0, SIZE_LIST_ANGLE); 
-    double theta = deflectionAngleArray[std::uniform_int_distribution<std::size_t>(0,SIZE_LIST_ANGLE-1)(rng)];
+    double cos_theta;
+    if (g == 0)
+        {
+        cos_theta = 1- 2*rand01(rng);
+        }
+    else
+        {
+        /*
+        double A;
+        if (1.-abs(g)<1e-3)
+             A = -(2*g)/(1-2*rand01(rng));
+        else
+            A = (1-g*g)/(1+g-2*g*rand01(rng));
+        cos_theta = (1+g*g)/(2*g) -(1/2*g)*A*A;
+        */
+        double A;
+        if (1.-abs(g)<1e-3)
+            A = (g-1)/sqrt(g*g-2*g*rand01(rng)+1);
+        else
+            A = sqrt(g*g-2*g*rand01(rng)+1)/(g-rand01(rng));
+        cos_theta = (g+1)/(2*g)*(1+A);
+        }
+
     //std::cout<<cos(theta)<<" ";
     double phi = 2 * PI * rand01(rng);
     Vector u(this->direction);
-    find_v1(this->direction, u, theta, phi);
+    find_v1(this->direction, u, cos_theta, phi);
     //this->computeOutputVersor(theta, azimuth);
     }
-void Photon::propagatePhoton(std::mt19937& rng, const std::array<double, SIZE_LIST_ANGLE>& deflectionAngleArray)
+void Photon::propagatePhoton(std::mt19937& rng, double g)
     {
     double dl = -log(1-rand01(rng))/this->mu_s;
     //double dt = dl/C_LIGHT;
     this->length+=dl;
-    generateRandomDirection(rng, deflectionAngleArray);
+    generateRandomDirection(rng, g);
     this->position += this->direction*dl;    // Propagate the photon in new direction
     this->time = length/C_LIGHT; // in ns
     }
-std::vector<double> test_angle(const double &g, const int &num_sct)
-    {
-    std::mt19937 rng(12345);
-    std::array<double, SIZE_LIST_ANGLE> deflectionAngleArray = inverse_transform_sampling(henyey_greenstein_F, g);
-    Vector position_start(0,0,0);
-    Vector direction_start(0,0,-1);
-    Photon photon(position_start, direction_start, 10);
-    std::vector<double> cos_angle;
-    for(int i = 0; i<num_sct; ++i)
-        {
-        /*
-        Vector prev(photon.direction);
-        photon.generateRandomDirection(rng, deflectionAngleArray);
-        Vector succ(photon.direction);
-        */
-        std::uniform_int_distribution<> uniform_int(0, SIZE_LIST_ANGLE); 
-        double theta = deflectionAngleArray[std::uniform_int_distribution<std::size_t>(0,SIZE_LIST_ANGLE-1)(rng)];
-        cos_angle.emplace_back(cos(theta));
-        }
-    return cos_angle;
-    }
-std::vector<double> test_mus(const double &mu_s, const int &num_sct)
-    {
-    std::mt19937 rng(12345);
-    std::array<double, SIZE_LIST_ANGLE> deflectionAngleArray = inverse_transform_sampling(henyey_greenstein_F, 0);
-    Vector position_start(0,0,0);
-    Vector direction_start(0,0,-1);
-    Photon photon(position_start, direction_start, mu_s);
-    std::vector<double> dl;
-    double previous_length;
-    for(int i= 0; i<num_sct; ++i)
-        {
-        previous_length = photon.length;
-        photon.propagatePhoton(rng, deflectionAngleArray);
-        dl.emplace_back(photon.length-previous_length);
-        }
-    return dl;
-    }
+
 Results simulate(const double &g, const double &mu_s, Detector &detector)
     {
-    cv::Mat img(500, 500, CV_8UC3, cv::Scalar(0, 0, 0)); // Create a 500x500 black image
+
     cv::Scalar color(0, 255, 0); // Green color for the photon
 
     std::array<double, SIZE_LIST_ANGLE> deflectionAngleArray;
@@ -234,24 +176,26 @@ Results simulate(const double &g, const double &mu_s, Detector &detector)
     Results res;
     //std::vector<double> cos_angle_sct;
     int tot = 0;
+    //cv::Mat img(SIZE_IMG_X, SIZE_IMG_Y, CV_8UC3, cv::Scalar(0, 0, 0)); // Create a 500x500 black image
     for( int j = 0; j<NUM_PHOTONS; ++j)
         {
-        Vector position_start(0,0,0);
-        Vector direction_start(0,0,-1);
+
+        Vector position_start(0,0);
+        Vector direction_start(0,-1);
         Photon photon(position_start, direction_start, mu_s);
         // Propagate the photon through the medium
         while (photon.time < TIME_LIMIT) 
             {
             Vector position_previous(photon.position);// Store the current position in a temporary variable
             Vector direction_previous(photon.direction);
-            photon.propagatePhoton(rng, deflectionAngleArray);
+            photon.propagatePhoton(rng, g);
             Vector direction_new(photon.direction);
             double cos_angle = direction_previous*direction_new;
             ++res.cos_angle[int((cos_angle+1)*SIZE_LIST_ANGLE/2)];
-            drawPhoton(img, photon.position, color);
-            cv::imshow("Photon Movement", img);
-            cv::waitKey(30); // Add a small delay between frames (30 ms)
-
+            //drawPhoton(img, photon.position, color);
+            //cv::imshow("Photon Movement", img);
+            //cv::waitKey(1); // Add a small delay between frames (30 ms)
+            
             if (detector.is_recorded(photon, position_previous))
                 {
                 std::cout<<double(tot)/PHOTON_INTEGRATION<<std::endl;
@@ -281,6 +225,6 @@ Results simulate(const double &g, const double &mu_s, Detector &detector)
     for(std::size_t i = 0; i<res.cos_angle.size(); ++i)
         std::cout<<res.cos_angle[i]<<std::endl;
     std::cout<<"tot:"<<tot<<std::endl;
-    cv::waitKey(0); // Wait for a key press before closing the window
+    //cv::waitKey(0); // Wait for a key press before closing the window
     return res;
     }

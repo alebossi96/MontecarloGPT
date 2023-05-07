@@ -7,7 +7,7 @@ int main(int argc, char **argv)
         std::cout<<"put the extra arguments. current argc = "<<argc<<std::endl;
         return 1;
         }
-    std::ofstream out_file("TPSF_3.txt");
+    std::ofstream out_file(argv[1]);
     if (!out_file) 
         {
         std::cerr << "Error opening file" << std::endl;
@@ -15,7 +15,7 @@ int main(int argc, char **argv)
         }
     Results res;
     std::cout<<"g = "<<atof(argv[1])<<" mu_s = "<< atof(argv[2])<<std::endl;
-    Detector detector(Vector(1,0,0),0.1);
+    Detector detector(Vector(1,0),0.1);
     res = simulate(atof(argv[1]), atof(argv[2]), detector);
     for (std::size_t i = 0; i < res.tcspc.size(); ++i)  out_file << res.tcspc[i] << std::endl;
     out_file.close();

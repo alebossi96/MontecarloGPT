@@ -18,16 +18,17 @@
 #define NUM_PHOTONS 10000000
 #define SIZE_LIST_ANGLE 1000
 #define TIME_LIMIT 1
-#define PHOTON_INTEGRATION 10000
+#define PHOTON_INTEGRATION 100000
+#define SIZE_IMG_X 700
+#define SIZE_IMG_Y 700
 // Structure to represent a 3D vector
 class Vector 
     {
     public:
-        Vector(const double &x,const double &y, const double &z);
+        Vector(const double &x,const double &y);
         Vector(const Vector &v);
         double x;
         double y;
-        double z;
         double operator *(const Vector &a);
         Vector operator *(const double &a);
         Vector operator +(const Vector &a);
@@ -36,14 +37,6 @@ class Vector
         friend std::ostream& operator<<(std::ostream& os, const Vector& v);
     };
     
-class VectorSphericalCoordinate
-    {
-    public:
-        VectorSphericalCoordinate(const Vector &v);
-        VectorSphericalCoordinate(const double &r, const double &theta, const double &phi);
-        double r, theta, phi;
-        Vector to_cartesian_coordinates();// convert spherical coordinates to a direction versor
-    };
 
 // Structure to represent a photon
 class Photon
@@ -52,11 +45,10 @@ class Photon
 
         Vector position;
         Vector direction;
-        VectorSphericalCoordinate direction_spherical;
         Photon(const Vector &position_,const Vector &direction_, const double &mu_s_);
         double length, time;
-        void propagatePhoton(std::mt19937& rng, const std::array<double, SIZE_LIST_ANGLE>& deflectionAngleArray);//propagate the photon
-        void generateRandomDirection(std::mt19937& rng, const std::array<double, SIZE_LIST_ANGLE> &deflectionAngleArray);
+        void propagatePhoton(std::mt19937& rng, double g);//propagate the photon
+        void generateRandomDirection(std::mt19937& rng,double g);
     private:
         const double mu_s;
         void computeOutputVersor(const double &deflectionAngle, const double &azimuthAngleDeflection);
