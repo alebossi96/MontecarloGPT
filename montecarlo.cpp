@@ -1,9 +1,5 @@
 #include "montecarlo.hpp"
-void drawPhoton(cv::Mat& img, const Vector& position, const cv::Scalar& color) {
-    int x = static_cast<int>(position.x*1000+SIZE_IMG_X/2);
-    int y = static_cast<int>(position.y*1000+SIZE_IMG_Y/2);
-    cv::circle(img, cv::Point(x, y), 2, color, -1);
-}
+
 int sign(const double &x)
     {
     if(x>0)
@@ -67,15 +63,20 @@ Results::Results()
     for(std::size_t i = 0; i<this->cos_angle.size(); ++i)
         this->cos_angle[i] = 0;
     }
-bool Detector::is_recorded(const Photon &photon, const Vector &previous_position)
+bool Detector::is_recorded(const Photon &photon, const Vector &previous_position, int cont)
     {
+    
     if (previous_position.y < 0 && photon.position.y>0){
+    
         double t =  -photon.position.y/photon.direction.y;
         double x_intersection = photon.direction.x*t+ photon.position.x;
         double x = x_intersection - this->position.x;
         //std::cout<<x_intersection << " "<<x_det<<" "<<y_intersection << " "<<y_det<<std::endl;
         if (x*x< this->radius*this->radius)
+            {
+            std::cout<<previous_position.y<<"  -- "<< cont<<std::endl;
             return true;
+            }
         }
     return false;
     }
@@ -118,48 +119,53 @@ void find_v1(Vector &v1, const Vector &v0, double cosTheta, double phi)
 
     v1.x = v0.x * cosTheta - v0.y * sinTheta;
     v1.y = v0.x * sinTheta + v0.y * cosTheta;
-    std::cout<<cosTheta<<"  "  <<sinTheta<<std::endl;
     }
 void Photon::generateRandomDirection(std::mt19937& rng, double g)
     {// generate a random direction of scattering
     // Generate the scattering angle using the inverse CDF of the provided probability function
     double cos_theta;
+    double y;
     if (g == 0)
         {
         cos_theta = 1- 2*rand01(rng);
         }
     else
         {
-        /*
-        double A;
-        if (1.-abs(g)<1e-3)
-             A = -(2*g)/(1-2*rand01(rng));
-        else
-            A = (1-g*g)/(1+g-2*g*rand01(rng));
-        cos_theta = (1+g*g)/(2*g) -(1/2*g)*A*A;
+        /*double A = (1-g*g)/(1+g-2*g*rand01(rng));
+        cos_theta = (1*g*g)/(2*g) -(1/2*g)*A*A;
         */
-        double A;
-        if (1.-abs(g)<1e-3)
-            A = (g-1)/sqrt(g*g-2*g*rand01(rng)+1);
-        else
-            A = sqrt(g*g-2*g*rand01(rng)+1)/(g-rand01(rng));
-        cos_theta = (g+1)/(2*g)*(1+A);
+        y = rand01(rng);
+        cos_theta = (1 + pow(g, 2)) / (2 * g) - pow((pow(g, 2) - 1) / (2 * g * y - g - 1), 2) / (2 * g);
         }
-
     //std::cout<<cos(theta)<<" ";
     double phi = 2 * PI * rand01(rng);
     Vector u(this->direction);
     find_v1(this->direction, u, cos_theta, phi);
     //this->computeOutputVersor(theta, azimuth);
     }
+void drawPhoton(cv::Mat& img, const Vector& position, const cv::Scalar& color) {
+    int scale_x = 100;
+    int scale_y = 100; 
+    int x = static_cast<int>(-position.x*scale_x+SIZE_IMG_X/2);
+    int y = static_cast<int>(-position.y*scale_y+SIZE_IMG_Y/2);
+    cv::circle(img, cv::Point(x, y), 4, color, -2);
+}
+void drawDet(cv::Mat& img, const Vector& position, const cv::Scalar& color) {
+    int scale_x = 100;
+    int scale_y = 100; 
+    int x = static_cast<int>(-position.x*scale_x+SIZE_IMG_X/2);
+    int y = static_cast<int>(-position.y*scale_y+SIZE_IMG_Y/2);
+    cv::circle(img, cv::Point(x, y), 40, color, -2);
+}
 void Photon::propagatePhoton(std::mt19937& rng, double g)
     {
-    double dl = -log(1-rand01(rng))/this->mu_s;
+    this->dl = -log(1-rand01(rng))/this->mu_s;
     //double dt = dl/C_LIGHT;
-    this->length+=dl;
+    this->length+=this->dl;
     generateRandomDirection(rng, g);
     this->position += this->direction*dl;    // Propagate the photon in new direction
-    this->time = length/C_LIGHT; // in ns
+    //std::cout<<this->position<<" "<< this->direction<<std::endl;
+    
     }
 
 Results simulate(const double &g, const double &mu_s, Detector &detector)
@@ -176,16 +182,21 @@ Results simulate(const double &g, const double &mu_s, Detector &detector)
     Results res;
     //std::vector<double> cos_angle_sct;
     int tot = 0;
-    //cv::Mat img(SIZE_IMG_X, SIZE_IMG_Y, CV_8UC3, cv::Scalar(0, 0, 0)); // Create a 500x500 black image
+    
     for( int j = 0; j<NUM_PHOTONS; ++j)
         {
-
+        int cont = 0;
+        //cv::Mat img(SIZE_IMG_X, SIZE_IMG_Y, CV_8UC3, cv::Scalar(0, 0, 0)); // Create a 500x500 black image
+        //drawDet(img, detector.position, cv::Scalar(255,0,0));
         Vector position_start(0,0);
         Vector direction_start(0,-1);
         Photon photon(position_start, direction_start, mu_s);
         // Propagate the photon through the medium
+        //drawPhoton(img, photon.position, color);
+        //cv::imshow("Photon Movement", img);
         while (photon.time < TIME_LIMIT) 
             {
+            cont++;
             Vector position_previous(photon.position);// Store the current position in a temporary variable
             Vector direction_previous(photon.direction);
             photon.propagatePhoton(rng, g);
@@ -195,16 +206,20 @@ Results simulate(const double &g, const double &mu_s, Detector &detector)
             //drawPhoton(img, photon.position, color);
             //cv::imshow("Photon Movement", img);
             //cv::waitKey(1); // Add a small delay between frames (30 ms)
-            
-            if (detector.is_recorded(photon, position_previous))
+            //drawPhoton(img, Vector(0,0), cv::Scalar(255,255,255));     
+            if (detector.is_recorded(photon, position_previous, cont))
                 {
+                
                 std::cout<<double(tot)/PHOTON_INTEGRATION<<std::endl;
-                if(int(photon.time*CH_PER_UNIT)>TIME_LIMIT*CH_PER_UNIT) break;
-                ++res.tcspc[int(photon.time*CH_PER_UNIT)];
+                //cv::waitKey(1000);
+                double time = photon.time- position_previous.y/photon.direction.y; if(int(time*CH_PER_UNIT)>TIME_LIMIT*CH_PER_UNIT) break;
+                
+                ++res.tcspc[int(time*CH_PER_UNIT)];
                 ++tot;
                 if(tot > PHOTON_INTEGRATION) goto exit;//return tcspc;  
                 break;
-                }  
+                }
+             photon.time = photon.length/C_LIGHT;  
             }
         }
         
@@ -221,9 +236,10 @@ Results simulate(const double &g, const double &mu_s, Detector &detector)
         out_file<<cos_angle_sct[i]<<std::endl;
         }
     out_file.close();
-    */
+    
     for(std::size_t i = 0; i<res.cos_angle.size(); ++i)
         std::cout<<res.cos_angle[i]<<std::endl;
+        */
     std::cout<<"tot:"<<tot<<std::endl;
     //cv::waitKey(0); // Wait for a key press before closing the window
     return res;

@@ -45,6 +45,7 @@ class Photon
 
         Vector position;
         Vector direction;
+        double dl;
         Photon(const Vector &position_,const Vector &direction_, const double &mu_s_);
         double length, time;
         void propagatePhoton(std::mt19937& rng, double g);//propagate the photon
@@ -59,16 +60,17 @@ class Detector
     {
     public:
         Detector(const Vector &position, const double radius);
-        bool is_recorded(const Photon &photon, const Vector &previous_position);
-    private:
+        bool is_recorded(const Photon &photon, const Vector &previous_position, int cont);
         Vector position;
+    private:
+        
         double radius;
     };
 class Results
     {
     public:
         Results();
-        std::array<int, TIME_LIMIT*CH_PER_UNIT> tcspc;
+        std::array<int, int(TIME_LIMIT*CH_PER_UNIT)> tcspc;
         std::array<int, SIZE_LIST_ANGLE+1> cos_angle;
     };
 // Function to generate a random number between 0 and 1 using a uniform distribution
