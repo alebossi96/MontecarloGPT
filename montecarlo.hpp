@@ -17,7 +17,7 @@
 #define CH_PER_UNIT int(1e3)
 #define NUM_PHOTONS 10000000
 #define SIZE_LIST_ANGLE 1000
-#define TIME_LIMIT 1
+#define TIME_LIMIT 4
 #define PHOTON_INTEGRATION 100000
 #define SIZE_IMG_X 700
 #define SIZE_IMG_Y 700
@@ -46,6 +46,7 @@ class Photon
         Vector position;
         Vector direction;
         double dl;
+        double theta;
         Photon(const Vector &position_,const Vector &direction_, const double &mu_s_);
         double length, time;
         void propagatePhoton(std::mt19937& rng, double g);//propagate the photon
@@ -72,15 +73,14 @@ class Results
         Results();
         std::array<int, int(TIME_LIMIT*CH_PER_UNIT)> tcspc;
         std::array<int, SIZE_LIST_ANGLE+1> cos_angle;
+        std::array<int, SIZE_LIST_ANGLE+1> dl;
+        std::vector<std::vector<std::array<double, 2>>> photons_z_t_position;
     };
 // Function to generate a random number between 0 and 1 using a uniform distribution
 int sign(const double &x);
 void find_v1(Vector &v1, const Vector &v0, double theta, double phi);
 double rand01(std::mt19937& rng);
 // Calculate the CDF for the Henyey-Greenstein phase function
-double henyey_greenstein_F(const double &theta, const double &g);
-// fill array of angles of scattering
-std::array<double, SIZE_LIST_ANGLE> inverse_transform_sampling(std::function<double( const double &, const double &)> cdf, const double &g);
 std::vector<double> test_angle(const double &g, const int &num_sct);
 std::vector<double> test_mus(const double &mu_s, const int &num_sct);
 Results simulate(const double &g, const double &mu_s, Detector &detector);

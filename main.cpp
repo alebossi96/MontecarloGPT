@@ -17,7 +17,7 @@ int main(int argc, char **argv)
     
     Results res;
     std::cout<<"g = "<<atof(argv[1])<<" mu_s = "<< atof(argv[2])<<std::endl;
-    Detector detector(Vector(0,0),0.1);
+    Detector detector(Vector(1,0),0.1);
     res = simulate(atof(argv[1]), atof(argv[2]), detector);
     for (std::size_t i = 0; i < res.tcspc.size(); ++i)  out_file << res.tcspc[i] << std::endl;
     out_file.close();
